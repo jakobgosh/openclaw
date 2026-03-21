@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const resolveProviderUsageAuthWithPluginMock = vi.fn();
 
 vi.mock("../plugins/provider-runtime.js", () => ({
+  prepareProviderDynamicModel: vi.fn(),
   resolveProviderUsageAuthWithPlugin: (...args: unknown[]) =>
     resolveProviderUsageAuthWithPluginMock(...args),
 }));

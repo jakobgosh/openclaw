@@ -8,6 +8,7 @@ vi.mock("../config/config.js", () => ({
 }));
 
 vi.mock("../plugins/provider-runtime.js", () => ({
+  prepareProviderDynamicModel: vi.fn(),
   resolveProviderUsageSnapshotWithPlugin: (...args: unknown[]) =>
     resolveProviderUsageSnapshotWithPluginMock(...args),
 }));
