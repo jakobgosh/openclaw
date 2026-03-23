@@ -1,7 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { listImplicitRuntimeEntries } from "./lib/bundled-plugin-build-entries.mjs";
 import { shouldBuildBundledCluster } from "./lib/optional-bundled-clusters.mjs";
 import {
   removeFileIfExists,
@@ -229,18 +228,9 @@ export function copyBundledPluginMetadata(params = {}) {
       continue;
     }
     if (packageJson.openclaw && "extensions" in packageJson.openclaw) {
-      const declaredExtensions = Array.isArray(packageJson.openclaw.extensions)
-        ? packageJson.openclaw.extensions
-        : [];
-      const implicitRuntimeEntries = listImplicitRuntimeEntries(pluginDir);
-      const combinedExtensions = new Set([...declaredExtensions, ...implicitRuntimeEntries]);
-      const rewrittenExtensions =
-        combinedExtensions.size > 0
-          ? rewritePackageExtensions(Array.from(combinedExtensions))
-          : rewritePackageExtensions(packageJson.openclaw.extensions);
       packageJson.openclaw = {
         ...packageJson.openclaw,
-        extensions: rewrittenExtensions,
+        extensions: rewritePackageExtensions(packageJson.openclaw.extensions),
         ...(typeof packageJson.openclaw.setupEntry === "string"
           ? { setupEntry: rewritePackageEntry(packageJson.openclaw.setupEntry) }
           : {}),

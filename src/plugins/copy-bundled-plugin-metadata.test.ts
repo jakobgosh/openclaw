@@ -84,7 +84,7 @@ describe("copyBundledPluginMetadata", () => {
     expect(packageJson.openclaw?.extensions).toEqual(["./index.js"]);
   });
 
-  it("adds implicit runtime API entry points to bundled package metadata when the source files exist", () => {
+  it("keeps bundled package metadata scoped to declared plugin entry points when runtime helpers exist", () => {
     const repoRoot = makeRepoRoot("openclaw-bundled-plugin-runtime-metadata-");
     const pluginDir = path.join(repoRoot, "extensions", "whatsapp");
     fs.mkdirSync(pluginDir, { recursive: true });
@@ -116,15 +116,11 @@ describe("copyBundledPluginMetadata", () => {
       ),
     ) as { openclaw?: { extensions?: string[]; setupEntry?: string } };
 
-    expect(packageJson.openclaw?.extensions).toEqual([
-      "./index.js",
-      "./runtime-api.js",
-      "./light-runtime-api.js",
-    ]);
+    expect(packageJson.openclaw?.extensions).toEqual(["./index.js"]);
     expect(packageJson.openclaw?.setupEntry).toBe("./setup-entry.js");
   });
 
-  it("handles malformed extension metadata without throwing while still adding implicit runtime entries", () => {
+  it("handles malformed extension metadata without throwing while leaving extension discovery metadata unset", () => {
     const repoRoot = makeRepoRoot("openclaw-bundled-plugin-malformed-runtime-metadata-");
     const pluginDir = path.join(repoRoot, "extensions", "telegram");
     fs.mkdirSync(pluginDir, { recursive: true });
@@ -151,7 +147,7 @@ describe("copyBundledPluginMetadata", () => {
       ),
     ) as { openclaw?: { extensions?: string[]; setupEntry?: string } };
 
-    expect(packageJson.openclaw?.extensions).toEqual(["./runtime-api.js"]);
+    expect(packageJson.openclaw?.extensions).toBeUndefined();
     expect(packageJson.openclaw?.setupEntry).toBe("./setup-entry.js");
   });
 
