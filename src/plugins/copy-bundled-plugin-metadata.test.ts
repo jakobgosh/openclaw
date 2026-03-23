@@ -84,6 +84,46 @@ describe("copyBundledPluginMetadata", () => {
     expect(packageJson.openclaw?.extensions).toEqual(["./index.js"]);
   });
 
+  it("adds implicit runtime API entry points to bundled package metadata when the source files exist", () => {
+    const repoRoot = makeRepoRoot("openclaw-bundled-plugin-runtime-metadata-");
+    const pluginDir = path.join(repoRoot, "extensions", "whatsapp");
+    fs.mkdirSync(pluginDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(pluginDir, "runtime-api.ts"),
+      "export const heavy = true;\n",
+      "utf8",
+    );
+    fs.writeFileSync(
+      path.join(pluginDir, "light-runtime-api.ts"),
+      "export const light = true;\n",
+      "utf8",
+    );
+    writeJson(path.join(pluginDir, "openclaw.plugin.json"), {
+      id: "whatsapp",
+      configSchema: { type: "object" },
+    });
+    writeJson(path.join(pluginDir, "package.json"), {
+      name: "@openclaw/whatsapp",
+      openclaw: { extensions: ["./index.ts"], setupEntry: "./setup-entry.ts" },
+    });
+
+    copyBundledPluginMetadata({ repoRoot });
+
+    const packageJson = JSON.parse(
+      fs.readFileSync(
+        path.join(repoRoot, "dist", "extensions", "whatsapp", "package.json"),
+        "utf8",
+      ),
+    ) as { openclaw?: { extensions?: string[]; setupEntry?: string } };
+
+    expect(packageJson.openclaw?.extensions).toEqual([
+      "./index.js",
+      "./runtime-api.js",
+      "./light-runtime-api.js",
+    ]);
+    expect(packageJson.openclaw?.setupEntry).toBe("./setup-entry.js");
+  });
+
   it("relocates node_modules-backed skill paths into bundled-skills and rewrites the manifest", () => {
     const repoRoot = makeRepoRoot("openclaw-bundled-plugin-node-modules-");
     const pluginDir = path.join(repoRoot, "extensions", "tlon");
