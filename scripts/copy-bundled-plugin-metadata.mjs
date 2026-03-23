@@ -229,11 +229,15 @@ export function copyBundledPluginMetadata(params = {}) {
       continue;
     }
     if (packageJson.openclaw && "extensions" in packageJson.openclaw) {
-      const rewrittenExtensions = rewritePackageExtensions(
-        Array.from(
-          new Set([...packageJson.openclaw.extensions, ...listImplicitRuntimeEntries(pluginDir)]),
-        ),
-      );
+      const declaredExtensions = Array.isArray(packageJson.openclaw.extensions)
+        ? packageJson.openclaw.extensions
+        : [];
+      const implicitRuntimeEntries = listImplicitRuntimeEntries(pluginDir);
+      const combinedExtensions = new Set([...declaredExtensions, ...implicitRuntimeEntries]);
+      const rewrittenExtensions =
+        combinedExtensions.size > 0
+          ? rewritePackageExtensions(Array.from(combinedExtensions))
+          : rewritePackageExtensions(packageJson.openclaw.extensions);
       packageJson.openclaw = {
         ...packageJson.openclaw,
         extensions: rewrittenExtensions,

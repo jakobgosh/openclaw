@@ -124,6 +124,37 @@ describe("copyBundledPluginMetadata", () => {
     expect(packageJson.openclaw?.setupEntry).toBe("./setup-entry.js");
   });
 
+  it("handles malformed extension metadata without throwing while still adding implicit runtime entries", () => {
+    const repoRoot = makeRepoRoot("openclaw-bundled-plugin-malformed-runtime-metadata-");
+    const pluginDir = path.join(repoRoot, "extensions", "telegram");
+    fs.mkdirSync(pluginDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(pluginDir, "runtime-api.ts"),
+      "export const runtime = true;\n",
+      "utf8",
+    );
+    writeJson(path.join(pluginDir, "openclaw.plugin.json"), {
+      id: "telegram",
+      configSchema: { type: "object" },
+    });
+    writeJson(path.join(pluginDir, "package.json"), {
+      name: "@openclaw/telegram",
+      openclaw: { extensions: null, setupEntry: "./setup-entry.ts" },
+    });
+
+    expect(() => copyBundledPluginMetadata({ repoRoot })).not.toThrow();
+
+    const packageJson = JSON.parse(
+      fs.readFileSync(
+        path.join(repoRoot, "dist", "extensions", "telegram", "package.json"),
+        "utf8",
+      ),
+    ) as { openclaw?: { extensions?: string[]; setupEntry?: string } };
+
+    expect(packageJson.openclaw?.extensions).toEqual(["./runtime-api.js"]);
+    expect(packageJson.openclaw?.setupEntry).toBe("./setup-entry.js");
+  });
+
   it("relocates node_modules-backed skill paths into bundled-skills and rewrites the manifest", () => {
     const repoRoot = makeRepoRoot("openclaw-bundled-plugin-node-modules-");
     const pluginDir = path.join(repoRoot, "extensions", "tlon");
