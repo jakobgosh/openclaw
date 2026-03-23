@@ -4,6 +4,7 @@ import type { WorkspaceBootstrapFile } from "../../agents/workspace.js";
 import type { OpenClawConfig } from "../../config/config.js";
 const hoisted = vi.hoisted(() => ({
   resolveBootstrapContextForRun: vi.fn(),
+  buildWorkspaceHookSnapshot: vi.fn(),
 }));
 
 vi.mock("../../agents/bootstrap-files.js", async () => {
@@ -16,9 +17,20 @@ vi.mock("../../agents/bootstrap-files.js", async () => {
   };
 });
 
+vi.mock("../../hooks/workspace.js", async () => {
+  const actual = await vi.importActual<typeof import("../../hooks/workspace.js")>(
+    "../../hooks/workspace.js",
+  );
+  return {
+    ...actual,
+    buildWorkspaceHookSnapshot: hoisted.buildWorkspaceHookSnapshot,
+  };
+});
+
 import {
   buildBareSessionResetPrompt,
   buildBareSessionResetPromptForRun,
+  hasPromptAffectingBootstrapHooks,
   resolveBareSessionResetPromptMode,
 } from "./session-reset-prompt.js";
 
@@ -47,6 +59,11 @@ function makeInjectedFile(
 
 beforeEach(() => {
   hoisted.resolveBootstrapContextForRun.mockReset();
+  hoisted.buildWorkspaceHookSnapshot.mockReset();
+  hoisted.buildWorkspaceHookSnapshot.mockReturnValue({
+    hooks: [],
+    resolvedHooks: [],
+  });
 });
 
 describe("buildBareSessionResetPrompt", () => {
@@ -125,6 +142,75 @@ describe("resolveBareSessionResetPromptMode", () => {
 });
 
 describe("buildBareSessionResetPromptForRun", () => {
+  it("treats unconfigured bundled bootstrap-extra-files as non-blocking", () => {
+    hoisted.buildWorkspaceHookSnapshot.mockReturnValueOnce({
+      hooks: [{ name: "bootstrap-extra-files", events: ["agent:bootstrap"] }],
+      resolvedHooks: [
+        {
+          name: "bootstrap-extra-files",
+          source: "openclaw-bundled",
+        },
+      ],
+    });
+
+    expect(
+      hasPromptAffectingBootstrapHooks({
+        workspaceDir: "/tmp/workspace",
+        cfg: { hooks: { internal: { enabled: true } } },
+      }),
+    ).toBe(false);
+  });
+
+  it("treats configured bundled bootstrap-extra-files as prompt-affecting", () => {
+    hoisted.buildWorkspaceHookSnapshot.mockReturnValueOnce({
+      hooks: [{ name: "bootstrap-extra-files", events: ["agent:bootstrap"] }],
+      resolvedHooks: [
+        {
+          name: "bootstrap-extra-files",
+          source: "openclaw-bundled",
+        },
+      ],
+    });
+
+    expect(
+      hasPromptAffectingBootstrapHooks({
+        workspaceDir: "/tmp/workspace",
+        cfg: {
+          hooks: {
+            internal: {
+              enabled: true,
+              entries: {
+                "bootstrap-extra-files": {
+                  paths: ["packages/*/AGENTS.md"],
+                },
+              },
+            },
+          },
+        },
+      }),
+    ).toBe(true);
+  });
+
+  it("skips preflight bootstrap resolution when another bootstrap hook is active", async () => {
+    hoisted.buildWorkspaceHookSnapshot.mockReturnValueOnce({
+      hooks: [{ name: "custom-bootstrap", events: ["agent:bootstrap"] }],
+      resolvedHooks: [
+        {
+          name: "custom-bootstrap",
+          source: "openclaw-managed",
+        },
+      ],
+    });
+
+    const prompt = await buildBareSessionResetPromptForRun({
+      workspaceDir: "/tmp/workspace",
+      cfg: { hooks: { internal: { enabled: true } } },
+    });
+
+    expect(prompt).toContain("Read the required bootstrap/reference files before responding");
+    expect(hoisted.resolveBootstrapContextForRun).not.toHaveBeenCalled();
+  });
+
   it("falls back to the generic prompt when bootstrap resolution fails", async () => {
     hoisted.resolveBootstrapContextForRun.mockRejectedValueOnce(new Error("boom"));
 
