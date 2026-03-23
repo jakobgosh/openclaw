@@ -23,6 +23,7 @@ export type MockBaileysModule = {
   makeCacheableSignalKeyStore: ReturnType<typeof vi.fn<MakeCacheableSignalKeyStoreFn>>;
   makeWASocket: ReturnType<typeof vi.fn<MakeWASocketFn>>;
   useMultiFileAuthState: ReturnType<typeof vi.fn<UseMultiFileAuthStateFn>>;
+  isJidGroup: (jid: string) => boolean;
   jidToE164?: (jid: string) => string | null;
   proto?: unknown;
   downloadMediaMessage?: ReturnType<typeof vi.fn<DownloadMediaMessageFn>>;
@@ -59,6 +60,7 @@ export function createMockBaileys(): {
       state: { creds: {}, keys: {} } as Awaited<ReturnType<UseMultiFileAuthStateFn>>["state"],
       saveCreds: vi.fn(),
     })),
+    isJidGroup: (jid: string) => jid.endsWith("@g.us"),
     jidToE164: (jid: string) => jid.replace(/@.*$/, "").replace(/^/, "+"),
     downloadMediaMessage: vi.fn<DownloadMediaMessageFn>().mockResolvedValue(Buffer.from("img")),
   };
