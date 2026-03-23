@@ -109,6 +109,7 @@ function loadSessionStoreRuntime() {
 
 export async function runReplyAgent(params: {
   commandBody: string;
+  rawBody?: string;
   followupRun: FollowupRun;
   queueKey: string;
   resolvedQueue: QueueSettings;
@@ -407,6 +408,7 @@ export async function runReplyAgent(params: {
     const { runAgentTurnWithFallback } = await loadAgentRunnerExecutionRuntime();
     const runOutcome = await runAgentTurnWithFallback({
       commandBody,
+      rawBody: params.rawBody,
       followupRun,
       sessionCtx,
       opts,
