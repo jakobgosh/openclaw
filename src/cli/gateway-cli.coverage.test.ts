@@ -2,6 +2,7 @@ import { Command } from "commander";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { withEnvOverride } from "../config/test-helpers.js";
 import { GatewayLockError } from "../infra/gateway-lock.js";
+import { SUPERVISOR_HINT_ENV_VARS } from "../infra/supervisor-markers.js";
 import { createCliRuntimeCapture } from "./test-runtime-capture.js";
 
 type DiscoveredBeacon = Awaited<
@@ -27,8 +28,18 @@ const discoverGatewayBeacons = vi.fn<(opts: unknown) => Promise<DiscoveredBeacon
   async () => [],
 );
 const gatewayStatusCommand = vi.fn<(opts: unknown) => Promise<void>>(async () => {});
-const inspectPortUsage = vi.fn(async (_port: number) => ({ status: "free" as const }));
+const inspectPortUsage = vi.fn<(port: number) => Promise<import("../infra/ports.js").PortUsage>>(
+  async (port: number) => ({
+    port,
+    status: "free",
+    listeners: [],
+    hints: [],
+  }),
+);
 const formatPortDiagnostics = vi.fn((_diagnostics: unknown) => [] as string[]);
+const runGatewayLoop = vi.fn(
+  async (params: { start: () => Promise<{ close: () => Promise<void> }> }) => await params.start(),
+);
 
 const { runtimeLogs, runtimeErrors, defaultRuntime, resetRuntimeCapture } =
   createCliRuntimeCapture();
@@ -95,6 +106,11 @@ vi.mock("../infra/ports.js", () => ({
   formatPortDiagnostics: (diagnostics: unknown) => formatPortDiagnostics(diagnostics),
 }));
 
+vi.mock("./gateway-cli/run-loop.js", () => ({
+  runGatewayLoop: (params: { start: () => Promise<{ close: () => Promise<void> }> }) =>
+    runGatewayLoop(params),
+}));
+
 const { registerGatewayCli } = await import("./gateway-cli.js");
 let gatewayProgram: Command;
 
@@ -113,11 +129,24 @@ async function expectGatewayExit(args: string[]) {
   await expect(runGatewayCommand(args)).rejects.toThrow("__exit__:1");
 }
 
+const clearedSupervisorEnv = Object.fromEntries(
+  SUPERVISOR_HINT_ENV_VARS.map((key) => [key, undefined]),
+) as Record<string, undefined>;
+
 describe("gateway-cli coverage", () => {
   beforeEach(() => {
     gatewayProgram = createGatewayProgram();
     inspectPortUsage.mockClear();
     formatPortDiagnostics.mockClear();
+    startGatewayServer.mockReset();
+    startGatewayServer.mockImplementation(async () => ({
+      close: vi.fn(async () => {}),
+    }));
+    runGatewayLoop.mockReset();
+    runGatewayLoop.mockImplementation(
+      async (params: { start: () => Promise<{ close: () => Promise<void> }> }) =>
+        await params.start(),
+    );
   });
 
   it("registers call/health commands and routes to callGateway", async () => {
@@ -232,11 +261,130 @@ describe("gateway-cli coverage", () => {
     startGatewayServer.mockRejectedValueOnce(
       new GatewayLockError("another gateway instance is already listening"),
     );
-    await expectGatewayExit(["gateway", "--token", "test-token", "--allow-unconfigured"]);
+    await withEnvOverride(clearedSupervisorEnv, async () => {
+      await expectGatewayExit(["gateway", "--token", "test-token", "--allow-unconfigured"]);
+    });
 
     expect(startGatewayServer).toHaveBeenCalled();
     expect(runtimeErrors.join("\n")).toContain("Gateway failed to start:");
     expect(runtimeErrors.join("\n")).toContain("gateway stop");
+  });
+
+  it("retries supervised gateway lock races instead of exiting immediately", async () => {
+    resetRuntimeCapture();
+    vi.useFakeTimers();
+    const close = vi.fn(async () => {});
+    startGatewayServer.mockResolvedValueOnce({ close });
+    runGatewayLoop
+      .mockRejectedValueOnce(new GatewayLockError("gateway already running"))
+      .mockImplementationOnce(
+        async (params: { start: () => Promise<{ close: () => Promise<void> }> }) =>
+          await params.start(),
+      );
+
+    try {
+      const commandPromise = withEnvOverride(
+        { LAUNCH_JOB_LABEL: "ai.openclaw.gateway" },
+        async () =>
+          await runGatewayCommand(["gateway", "--token", "test-token", "--allow-unconfigured"]),
+      );
+
+      await vi.advanceTimersByTimeAsync(0);
+      expect(runGatewayLoop).toHaveBeenCalledTimes(1);
+      expect(runtimeErrors.join("\n")).toBe("");
+
+      await vi.advanceTimersByTimeAsync(5000);
+      await expect(commandPromise).resolves.toBeUndefined();
+
+      expect(runGatewayLoop).toHaveBeenCalledTimes(2);
+      expect(startGatewayServer).toHaveBeenCalledTimes(1);
+      expect(runtimeErrors.join("\n")).toBe("");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("retries supervised bind races when another gateway instance is already listening", async () => {
+    resetRuntimeCapture();
+    vi.useFakeTimers();
+    const close = vi.fn(async () => {});
+    startGatewayServer.mockResolvedValueOnce({ close });
+    runGatewayLoop
+      .mockRejectedValueOnce(
+        new GatewayLockError(
+          "another gateway instance is already listening on ws://127.0.0.1:18789",
+        ),
+      )
+      .mockImplementationOnce(
+        async (params: { start: () => Promise<{ close: () => Promise<void> }> }) =>
+          await params.start(),
+      );
+
+    try {
+      const commandPromise = withEnvOverride(
+        { LAUNCH_JOB_LABEL: "ai.openclaw.gateway" },
+        async () =>
+          await runGatewayCommand(["gateway", "--token", "test-token", "--allow-unconfigured"]),
+      );
+
+      await vi.advanceTimersByTimeAsync(0);
+      expect(runGatewayLoop).toHaveBeenCalledTimes(1);
+      expect(runtimeErrors.join("\n")).toBe("");
+
+      await vi.advanceTimersByTimeAsync(5000);
+      await expect(commandPromise).resolves.toBeUndefined();
+
+      expect(runGatewayLoop).toHaveBeenCalledTimes(2);
+      expect(startGatewayServer).toHaveBeenCalledTimes(1);
+      expect(runtimeErrors.join("\n")).toBe("");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("exits after bounded supervised lock retries when the lock error persists", async () => {
+    resetRuntimeCapture();
+    vi.useFakeTimers();
+    inspectPortUsage.mockResolvedValue({
+      port: 18789,
+      status: "busy",
+      listeners: [],
+      hints: [],
+    });
+    formatPortDiagnostics.mockReturnValue(["port 18789 is already in use"]);
+    runGatewayLoop.mockRejectedValue(
+      new GatewayLockError("another gateway instance is already listening"),
+    );
+
+    try {
+      const commandPromise = withEnvOverride(
+        { LAUNCH_JOB_LABEL: "ai.openclaw.gateway" },
+        async () =>
+          await runGatewayCommand(["gateway", "--token", "test-token", "--allow-unconfigured"]),
+      );
+      const completion = commandPromise.then(
+        () => ({ ok: true as const }),
+        (error) => ({ ok: false as const, error }),
+      );
+      let settled = false;
+      void completion.finally(() => {
+        settled = true;
+      });
+
+      await vi.advanceTimersByTimeAsync(15_000);
+      await Promise.resolve();
+      expect(settled).toBe(true);
+      await expect(completion).resolves.toEqual({
+        ok: false,
+        error: expect.objectContaining({ message: "__exit__:1" }),
+      });
+
+      expect(runGatewayLoop).toHaveBeenCalledTimes(3);
+      expect(runtimeErrors.join("\n")).toContain("Gateway failed to start:");
+      expect(runtimeErrors.join("\n")).toContain("port 18789 is already in use");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("uses env/config port when --port is omitted", async () => {

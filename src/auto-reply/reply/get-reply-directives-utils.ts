@@ -23,6 +23,7 @@ export function clearInlineDirectives(cleaned: string): InlineDirectives {
     hasThinkDirective: false,
     thinkLevel: undefined,
     rawThinkLevel: undefined,
+    oneShotThinkLevel: undefined,
     hasVerboseDirective: false,
     verboseLevel: undefined,
     rawVerboseLevel: undefined,
@@ -51,6 +52,40 @@ export function clearInlineDirectives(cleaned: string): InlineDirectives {
     rawDrop: undefined,
     hasQueueOptions: false,
   };
+}
+
+export function clearPersistentThinkDirective(
+  directives: InlineDirectives,
+  oneShotThinkLevel?: InlineDirectives["oneShotThinkLevel"],
+): InlineDirectives {
+  return {
+    ...directives,
+    hasThinkDirective: false,
+    thinkLevel: undefined,
+    rawThinkLevel: undefined,
+    oneShotThinkLevel,
+  };
+}
+
+export function normalizeInlineDirectivesForMessage(params: {
+  directives: InlineDirectives;
+  allowInlineStatus: boolean;
+  oneShotThinkLevel?: InlineDirectives["oneShotThinkLevel"];
+}): InlineDirectives {
+  if (params.oneShotThinkLevel !== undefined) {
+    return clearPersistentThinkDirective(params.directives, params.oneShotThinkLevel);
+  }
+
+  return params.allowInlineStatus
+    ? {
+        ...clearInlineDirectives(params.directives.cleaned),
+        hasStatusDirective: true,
+        oneShotThinkLevel: params.oneShotThinkLevel,
+      }
+    : {
+        ...clearInlineDirectives(params.directives.cleaned),
+        oneShotThinkLevel: params.oneShotThinkLevel,
+      };
 }
 
 export function clearExecInlineDirectives(directives: InlineDirectives): InlineDirectives {

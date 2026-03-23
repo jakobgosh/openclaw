@@ -84,6 +84,7 @@ const GATEWAY_RUN_BOOLEAN_KEYS = [
 ] as const;
 
 const SUPERVISED_GATEWAY_LOCK_RETRY_MS = 5000;
+const SUPERVISED_GATEWAY_LOCK_RETRY_LIMIT = 2;
 
 const GATEWAY_AUTH_MODES: readonly GatewayAuthMode[] = [
   "none",
@@ -137,6 +138,17 @@ function formatModeErrorList<T extends string>(modes: readonly T[]): string {
     return `${quoted[0]} or ${quoted[1]}`;
   }
   return `${quoted.slice(0, -1).join(", ")}, or ${quoted[quoted.length - 1]}`;
+}
+
+function isRetryableSupervisedGatewayLockError(err: unknown): boolean {
+  if (!(err instanceof GatewayLockError) || typeof err.message !== "string") {
+    return false;
+  }
+
+  return (
+    err.message.includes("gateway already running") ||
+    err.message.includes("another gateway instance is already listening")
+  );
 }
 
 function resolveGatewayRunOptions(opts: GatewayRunOpts, command?: Command): GatewayRunOpts {
@@ -435,18 +447,19 @@ async function runGatewayCommand(opts: GatewayRunOpts) {
 
   try {
     const supervisor = detectRespawnSupervisor(process.env);
+    let retryCount = 0;
     while (true) {
       try {
         await startLoop();
         break;
       } catch (err) {
-        const isGatewayAlreadyRunning =
-          err instanceof GatewayLockError &&
-          typeof err.message === "string" &&
-          err.message.includes("gateway already running");
-        if (!supervisor || !isGatewayAlreadyRunning) {
+        if (!supervisor || !isRetryableSupervisedGatewayLockError(err)) {
           throw err;
         }
+        if (retryCount >= SUPERVISED_GATEWAY_LOCK_RETRY_LIMIT) {
+          throw err;
+        }
+        retryCount += 1;
         gatewayLog.warn(
           `gateway already running under ${supervisor}; waiting ${SUPERVISED_GATEWAY_LOCK_RETRY_MS}ms before retrying startup`,
         );

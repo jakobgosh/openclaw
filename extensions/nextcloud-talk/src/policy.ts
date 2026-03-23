@@ -165,6 +165,7 @@ export function resolveNextcloudTalkMentionGate(params: {
   wasMentioned: boolean;
   allowTextCommands: boolean;
   hasControlCommand: boolean;
+  hasMentionBypassCommand?: boolean;
   commandAuthorized: boolean;
 }): { shouldSkip: boolean; shouldBypassMention: boolean } {
   const result = resolveMentionGatingWithBypass({
@@ -174,6 +175,7 @@ export function resolveNextcloudTalkMentionGate(params: {
     wasMentioned: params.wasMentioned,
     allowTextCommands: params.allowTextCommands,
     hasControlCommand: params.hasControlCommand,
+    hasMentionBypassCommand: params.hasMentionBypassCommand,
     commandAuthorized: params.commandAuthorized,
   });
   return { shouldSkip: result.shouldSkip, shouldBypassMention: result.shouldBypassMention };

@@ -81,4 +81,30 @@ describe("mattermost monitor gating", () => {
       dropReason: null,
     });
   });
+
+  it("does not let onchar gating drop authorized mention-bypass commands", () => {
+    const resolveRequireMention = vi.fn(() => true);
+
+    expect(
+      evaluateMattermostMentionGate({
+        kind: "channel",
+        cfg: {} as never,
+        accountId: "default",
+        channelId: "chan-1",
+        resolveRequireMention,
+        wasMentioned: false,
+        isControlCommand: false,
+        hasMentionBypassCommand: true,
+        commandAuthorized: true,
+        oncharEnabled: true,
+        oncharTriggered: false,
+        canDetectMention: true,
+      }),
+    ).toEqual({
+      shouldRequireMention: true,
+      shouldBypassMention: true,
+      effectiveWasMentioned: true,
+      dropReason: null,
+    });
+  });
 });

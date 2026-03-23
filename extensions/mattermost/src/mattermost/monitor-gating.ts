@@ -32,6 +32,7 @@ export type MattermostMentionGateInput = {
   resolveRequireMention: (params: MattermostRequireMentionResolverInput) => boolean;
   wasMentioned: boolean;
   isControlCommand: boolean;
+  hasMentionBypassCommand?: boolean;
   commandAuthorized: boolean;
   oncharEnabled: boolean;
   oncharTriggered: boolean;
@@ -57,18 +58,16 @@ export function evaluateMattermostMentionGate(
       groupId: params.channelId,
       requireMentionOverride: params.requireMentionOverride,
     });
+  const bypassableCommand = params.hasMentionBypassCommand ?? params.isControlCommand;
   const shouldBypassMention =
-    params.isControlCommand &&
-    shouldRequireMention &&
-    !params.wasMentioned &&
-    params.commandAuthorized;
+    bypassableCommand && shouldRequireMention && !params.wasMentioned && params.commandAuthorized;
   const effectiveWasMentioned =
     params.wasMentioned || shouldBypassMention || params.oncharTriggered;
   if (
     params.oncharEnabled &&
     !params.oncharTriggered &&
     !params.wasMentioned &&
-    !params.isControlCommand
+    !bypassableCommand
   ) {
     return {
       shouldRequireMention,

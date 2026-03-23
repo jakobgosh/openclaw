@@ -20,6 +20,7 @@ export type MentionGateWithBypassParams = {
   hasAnyMention?: boolean;
   allowTextCommands: boolean;
   hasControlCommand: boolean;
+  hasMentionBypassCommand?: boolean;
   commandAuthorized: boolean;
 };
 
@@ -38,6 +39,7 @@ export function resolveMentionGating(params: MentionGateParams): MentionGateResu
 export function resolveMentionGatingWithBypass(
   params: MentionGateWithBypassParams,
 ): MentionGateWithBypassResult {
+  const bypassableCommand = params.hasMentionBypassCommand ?? params.hasControlCommand;
   const shouldBypassMention =
     params.isGroup &&
     params.requireMention &&
@@ -45,7 +47,7 @@ export function resolveMentionGatingWithBypass(
     !(params.hasAnyMention ?? false) &&
     params.allowTextCommands &&
     params.commandAuthorized &&
-    params.hasControlCommand;
+    bypassableCommand;
   return {
     ...resolveMentionGating({
       requireMention: params.requireMention,

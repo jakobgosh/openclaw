@@ -215,6 +215,7 @@ export async function handleNextcloudTalkInbound(params: {
     wasMentioned,
     allowTextCommands,
     hasControlCommand,
+    hasMentionBypassCommand: core.channel.text.hasMentionBypassCommand(rawBody, config),
     commandAuthorized,
   });
   if (isGroup && mentionGate.shouldSkip) {

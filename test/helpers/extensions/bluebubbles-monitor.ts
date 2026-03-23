@@ -22,6 +22,7 @@ type BlueBubblesMonitorTestRuntimeMocks = {
   chunkTextWithMode: unknown;
   resolveChunkMode: unknown;
   hasControlCommand: unknown;
+  hasMentionBypassCommand: unknown;
   dispatchReplyWithBufferedBlockDispatcher: unknown;
   formatAgentEnvelope: unknown;
   formatInboundEnvelope: unknown;
@@ -61,6 +62,8 @@ export function createBlueBubblesMonitorTestRuntime(
           mocks.resolveChunkMode as PluginRuntime["channel"]["text"]["resolveChunkMode"],
         hasControlCommand:
           mocks.hasControlCommand as PluginRuntime["channel"]["text"]["hasControlCommand"],
+        hasMentionBypassCommand:
+          mocks.hasMentionBypassCommand as PluginRuntime["channel"]["text"]["hasMentionBypassCommand"],
       },
       reply: {
         dispatchReplyWithBufferedBlockDispatcher:
@@ -125,6 +128,7 @@ export function resetBlueBubblesMonitorTestState(params: {
   };
   resolveRequireMentionMock: { mockReturnValue: (value: boolean) => unknown };
   hasControlCommandMock: { mockReturnValue: (value: boolean) => unknown };
+  hasMentionBypassCommandMock: { mockReturnValue: (value: boolean) => unknown };
   resolveCommandAuthorizedFromAuthorizersMock: { mockReturnValue: (value: boolean) => unknown };
   buildMentionRegexesMock: { mockReturnValue: (value: RegExp[]) => unknown };
   extraReset?: () => void;
@@ -137,6 +141,7 @@ export function resetBlueBubblesMonitorTestState(params: {
   params.upsertPairingRequestMock.mockResolvedValue({ code: "TESTCODE", created: true });
   params.resolveRequireMentionMock.mockReturnValue(false);
   params.hasControlCommandMock.mockReturnValue(false);
+  params.hasMentionBypassCommandMock.mockReturnValue(false);
   params.resolveCommandAuthorizedFromAuthorizersMock.mockReturnValue(false);
   params.buildMentionRegexesMock.mockReturnValue([/\bbert\b/i]);
   setBlueBubblesRuntime(params.createRuntime());

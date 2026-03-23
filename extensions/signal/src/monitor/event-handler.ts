@@ -15,7 +15,7 @@ import {
 } from "openclaw/plugin-sdk/channel-inbound";
 import { createChannelReplyPipeline } from "openclaw/plugin-sdk/channel-reply-pipeline";
 import { resolveControlCommandGate } from "openclaw/plugin-sdk/command-auth";
-import { hasControlCommand } from "openclaw/plugin-sdk/command-auth";
+import { hasControlCommand, hasMentionBypassCommand } from "openclaw/plugin-sdk/command-auth";
 import { resolveChannelGroupRequireMention } from "openclaw/plugin-sdk/config-runtime";
 import { readSessionUpdatedAt, resolveStorePath } from "openclaw/plugin-sdk/config-runtime";
 import { recordInboundSession } from "openclaw/plugin-sdk/conversation-runtime";
@@ -604,6 +604,7 @@ export function createSignalEventHandler(deps: SignalEventHandlerDeps) {
     const ownerAllowedForCommands = isSignalSenderAllowed(sender, commandDmAllow);
     const groupAllowedForCommands = isSignalSenderAllowed(sender, effectiveGroupAllow);
     const hasControlCommandInMessage = hasControlCommand(messageText, deps.cfg);
+    const hasMentionBypassCommandInMessage = hasMentionBypassCommand(messageText, deps.cfg);
     const commandGate = resolveControlCommandGate({
       useAccessGroups,
       authorizers: [
@@ -651,6 +652,7 @@ export function createSignalEventHandler(deps: SignalEventHandlerDeps) {
       hasAnyMention: false,
       allowTextCommands: true,
       hasControlCommand: hasControlCommandInMessage,
+      hasMentionBypassCommand: hasMentionBypassCommandInMessage,
       commandAuthorized,
     });
     const effectiveWasMentioned = mentionGate.effectiveWasMentioned;

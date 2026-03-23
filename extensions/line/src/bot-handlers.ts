@@ -13,7 +13,11 @@ import {
   resolveMentionGatingWithBypass,
 } from "openclaw/plugin-sdk/channel-inbound";
 import { createChannelPairingChallengeIssuer } from "openclaw/plugin-sdk/channel-pairing";
-import { hasControlCommand, resolveControlCommandGate } from "openclaw/plugin-sdk/command-auth";
+import {
+  hasControlCommand,
+  hasMentionBypassCommand,
+  resolveControlCommandGate,
+} from "openclaw/plugin-sdk/command-auth";
 import type { OpenClawConfig } from "openclaw/plugin-sdk/config-runtime";
 import {
   resolveAllowlistProviderRuntimeGroupPolicy,
@@ -508,6 +512,7 @@ async function handleMessageEvent(event: MessageEvent, context: LineHandlerConte
       hasAnyMention: hasAnyLineMention(message),
       allowTextCommands: true,
       hasControlCommand: hasControlCommand(rawText, cfg),
+      hasMentionBypassCommand: hasMentionBypassCommand(rawText, cfg),
       commandAuthorized: decision.commandAuthorized,
     });
     if (mentionGate.shouldSkip) {

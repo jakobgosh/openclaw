@@ -9,12 +9,15 @@ const {
   createChannelPairingControllerMock,
   deliverFormattedTextWithAttachmentsMock,
   dispatchInboundReplyWithBaseMock,
+  hasControlCommandMock,
+  hasMentionBypassCommandMock,
   isDangerousNameMatchingEnabledMock,
   logInboundDropMock,
   readStoreAllowFromForDmPolicyMock,
   resolveAllowlistProviderRuntimeGroupPolicyMock,
   resolveControlCommandGateMock,
   resolveDefaultGroupPolicyMock,
+  shouldHandleTextCommandsMock,
   resolveEffectiveAllowFromListsMock,
   warnMissingProviderGroupPolicyFallbackOnceMock,
 } = vi.hoisted(() => {
@@ -22,12 +25,15 @@ const {
     createChannelPairingControllerMock: vi.fn(),
     deliverFormattedTextWithAttachmentsMock: vi.fn(),
     dispatchInboundReplyWithBaseMock: vi.fn(),
+    hasControlCommandMock: vi.fn(() => false),
+    hasMentionBypassCommandMock: vi.fn(() => false),
     isDangerousNameMatchingEnabledMock: vi.fn(),
     logInboundDropMock: vi.fn(),
     readStoreAllowFromForDmPolicyMock: vi.fn(),
     resolveAllowlistProviderRuntimeGroupPolicyMock: vi.fn(),
     resolveControlCommandGateMock: vi.fn(),
     resolveDefaultGroupPolicyMock: vi.fn(),
+    shouldHandleTextCommandsMock: vi.fn(() => false),
     resolveEffectiveAllowFromListsMock: vi.fn(),
     warnMissingProviderGroupPolicyFallbackOnceMock: vi.fn(),
   };
@@ -61,14 +67,31 @@ function installIrcRuntime() {
   setIrcRuntime({
     channel: {
       commands: {
-        shouldHandleTextCommands: vi.fn(() => false),
+        shouldHandleTextCommands: shouldHandleTextCommandsMock,
       },
       text: {
-        hasControlCommand: vi.fn(() => false),
+        hasControlCommand: hasControlCommandMock,
+        hasMentionBypassCommand: hasMentionBypassCommandMock,
       },
       mentions: {
         buildMentionRegexes: vi.fn(() => []),
         matchesMentionPatterns: vi.fn(() => false),
+      },
+      routing: {
+        resolveAgentRoute: vi.fn(() => ({
+          agentId: "main",
+          accountId: "default",
+          sessionKey: "agent:main:irc:group:#ops",
+        })),
+      },
+      session: {
+        resolveStorePath: vi.fn(() => "/tmp/irc-session.json"),
+        readSessionUpdatedAt: vi.fn(() => undefined),
+      },
+      reply: {
+        resolveEnvelopeFormatOptions: vi.fn(() => ({})),
+        formatAgentEnvelope: vi.fn((params: { body: string }) => params.body),
+        finalizeInboundContext: vi.fn((ctx: Record<string, unknown>) => ctx),
       },
     },
   } as never);
@@ -123,6 +146,9 @@ describe("irc inbound behavior", () => {
     warnMissingProviderGroupPolicyFallbackOnceMock.mockReturnValue(undefined);
     readStoreAllowFromForDmPolicyMock.mockResolvedValue([]);
     isDangerousNameMatchingEnabledMock.mockReturnValue(false);
+    hasControlCommandMock.mockReturnValue(false);
+    hasMentionBypassCommandMock.mockReturnValue(false);
+    shouldHandleTextCommandsMock.mockReturnValue(false);
     resolveEffectiveAllowFromListsMock.mockReturnValue({
       effectiveAllowFrom: [],
       effectiveGroupAllowFrom: [],
@@ -204,5 +230,46 @@ describe("irc inbound behavior", () => {
       }),
     );
     expect(dispatchInboundReplyWithBaseMock).not.toHaveBeenCalled();
+  });
+
+  it("allows authorized one-shot think commands to bypass requireMention in groups", async () => {
+    createChannelPairingControllerMock.mockReturnValue({
+      readStoreForDmPolicy: vi.fn(),
+      issueChallenge: vi.fn(),
+    });
+    resolveAllowlistProviderRuntimeGroupPolicyMock.mockReturnValue({
+      groupPolicy: "open",
+      providerMissingFallbackApplied: false,
+    });
+    shouldHandleTextCommandsMock.mockReturnValue(true);
+    hasControlCommandMock.mockReturnValue(false);
+    hasMentionBypassCommandMock.mockReturnValue(true);
+    resolveControlCommandGateMock.mockReturnValue({
+      commandAuthorized: true,
+      shouldBlock: false,
+    });
+
+    await handleIrcInbound({
+      message: createMessage({
+        target: "#ops",
+        isGroup: true,
+        text: "/think high explain this",
+      }),
+      account: createAccount({
+        config: {
+          dmPolicy: "pairing",
+          allowFrom: [],
+          groupPolicy: "open",
+          groupAllowFrom: [],
+          groups: {
+            "#ops": { requireMention: true },
+          },
+        },
+      }),
+      config: { channels: { irc: {} } } as CoreConfig,
+      runtime: createRuntimeEnv(),
+    });
+
+    expect(dispatchInboundReplyWithBaseMock).toHaveBeenCalled();
   });
 });

@@ -86,6 +86,7 @@ const mockDispatchReplyWithBufferedBlockDispatcher = vi.fn(
   async (_params: DispatchReplyParams) => EMPTY_DISPATCH_RESULT,
 );
 const mockHasControlCommand = vi.fn(() => false);
+const mockHasMentionBypassCommand = vi.fn(() => false);
 const mockResolveCommandAuthorizedFromAuthorizers = vi.fn(() => false);
 const mockSaveMediaBuffer = vi.fn().mockResolvedValue({
   id: "test-media.jpg",
@@ -114,6 +115,7 @@ function createMockRuntime(): PluginRuntime {
     chunkTextWithMode: mockChunkTextWithMode,
     resolveChunkMode: mockResolveChunkMode,
     hasControlCommand: mockHasControlCommand,
+    hasMentionBypassCommand: mockHasMentionBypassCommand,
     dispatchReplyWithBufferedBlockDispatcher: mockDispatchReplyWithBufferedBlockDispatcher,
     formatAgentEnvelope: mockFormatAgentEnvelope,
     formatInboundEnvelope: mockFormatInboundEnvelope,
@@ -183,6 +185,7 @@ describe("BlueBubbles webhook monitor", () => {
       upsertPairingRequestMock: mockUpsertPairingRequest,
       resolveRequireMentionMock: mockResolveRequireMention,
       hasControlCommandMock: mockHasControlCommand,
+      hasMentionBypassCommandMock: mockHasMentionBypassCommand,
       resolveCommandAuthorizedFromAuthorizersMock: mockResolveCommandAuthorizedFromAuthorizers,
       buildMentionRegexesMock: mockBuildMentionRegexes,
       extraReset: resetBlueBubblesSelfChatCache,
@@ -854,6 +857,7 @@ describe("BlueBubbles webhook monitor", () => {
       mockResolveRequireMention.mockReturnValue(true);
       mockMatchesMentionPatterns.mockReturnValue(false); // Not mentioned
       mockHasControlCommand.mockReturnValue(true); // Has control command
+      mockHasMentionBypassCommand.mockReturnValue(true); // Can bypass mention gating
       mockResolveCommandAuthorizedFromAuthorizers.mockReturnValue(true); // Authorized
 
       setupWebhookTarget({

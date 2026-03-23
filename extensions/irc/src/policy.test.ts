@@ -111,10 +111,25 @@ describe("irc policy", () => {
       requireMention: true,
       wasMentioned: false,
       hasControlCommand: true,
+      hasMentionBypassCommand: true,
       allowTextCommands: true,
       commandAuthorized: true,
     });
     expect(gate.shouldSkip).toBe(false);
+  });
+
+  it("allows authorized one-shot think mention-bypass commands without mention", () => {
+    const gate = resolveIrcMentionGate({
+      isGroup: true,
+      requireMention: true,
+      wasMentioned: false,
+      hasControlCommand: false,
+      hasMentionBypassCommand: true,
+      allowTextCommands: true,
+      commandAuthorized: true,
+    });
+    expect(gate.shouldSkip).toBe(false);
+    expect(gate.reason).toBe("authorized-command");
   });
 
   it("keeps case-insensitive group matching aligned with shared channel policy resolution", () => {

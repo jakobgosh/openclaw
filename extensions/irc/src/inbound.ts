@@ -169,6 +169,10 @@ export async function handleIrcInbound(params: {
     allowNameMatching,
   }).allowed;
   const hasControlCommand = core.channel.text.hasControlCommand(rawBody, config as OpenClawConfig);
+  const hasMentionBypassCommand = core.channel.text.hasMentionBypassCommand(
+    rawBody,
+    config as OpenClawConfig,
+  );
   const commandGate = resolveControlCommandGate({
     useAccessGroups,
     authorizers: [
@@ -262,6 +266,7 @@ export async function handleIrcInbound(params: {
     requireMention,
     wasMentioned,
     hasControlCommand,
+    hasMentionBypassCommand,
     allowTextCommands,
     commandAuthorized,
   });

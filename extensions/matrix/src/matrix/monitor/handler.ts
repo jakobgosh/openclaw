@@ -599,6 +599,10 @@ export function createMatrixRoomMessageHandler(params: MatrixMonitorHandlerParam
               ? roomConfig?.requireMention
               : true
         : false;
+      const hasMentionBypassCommandInMessage = core.channel.text.hasMentionBypassCommand(
+        mentionPrecheckText,
+        cfg,
+      );
       const shouldBypassMention =
         allowTextCommands &&
         isRoom &&
@@ -606,7 +610,7 @@ export function createMatrixRoomMessageHandler(params: MatrixMonitorHandlerParam
         !wasMentioned &&
         !hasExplicitMention &&
         commandAuthorized &&
-        hasControlCommandInMessage;
+        hasMentionBypassCommandInMessage;
       const canDetectMention = agentMentionRegexes.length > 0 || hasExplicitMention;
       if (isRoom && shouldRequireMention && !wasMentioned && !shouldBypassMention) {
         logger.info("skipping room message", { roomId, reason: "no-mention" });

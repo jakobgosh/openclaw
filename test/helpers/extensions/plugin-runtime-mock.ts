@@ -146,6 +146,7 @@ export function createPluginRuntimeMock(overrides: DeepPartial<PluginRuntime> = 
         ) as unknown as PluginRuntime["channel"]["text"]["resolveChunkMode"],
         resolveTextChunkLimit: vi.fn(() => 4000),
         hasControlCommand: vi.fn(() => false),
+        hasMentionBypassCommand: vi.fn(() => false),
         resolveMarkdownTableMode: vi.fn(
           () => "code",
         ) as unknown as PluginRuntime["channel"]["text"]["resolveMarkdownTableMode"],

@@ -13,7 +13,7 @@ import {
   type NormalizedLocation,
 } from "openclaw/plugin-sdk/channel-inbound";
 import { resolveControlCommandGate } from "openclaw/plugin-sdk/command-auth";
-import { hasControlCommand } from "openclaw/plugin-sdk/command-auth";
+import { hasControlCommand, hasMentionBypassCommand } from "openclaw/plugin-sdk/command-auth";
 import type { OpenClawConfig } from "openclaw/plugin-sdk/config-runtime";
 import type {
   TelegramDirectConfig,
@@ -130,6 +130,9 @@ export async function resolveTelegramInboundBody(params: {
   });
   const useAccessGroups = cfg.commands?.useAccessGroups !== false;
   const hasControlCommandInMessage = hasControlCommand(messageTextParts.text, cfg, {
+    botUsername,
+  });
+  const hasMentionBypassCommandInMessage = hasMentionBypassCommand(messageTextParts.text, cfg, {
     botUsername,
   });
   const commandGate = resolveControlCommandGate({
@@ -253,6 +256,7 @@ export async function resolveTelegramInboundBody(params: {
     hasAnyMention,
     allowTextCommands: true,
     hasControlCommand: hasControlCommandInMessage,
+    hasMentionBypassCommand: hasMentionBypassCommandInMessage,
     commandAuthorized,
   });
   const effectiveWasMentioned = mentionGate.effectiveWasMentioned;

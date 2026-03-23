@@ -9,6 +9,7 @@ export {
 
 export {
   hasControlCommand,
+  hasMentionBypassCommand,
   hasInlineCommandTokens,
   isControlCommandMessage,
   shouldComputeCommandAuthorized,

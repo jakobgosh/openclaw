@@ -7,7 +7,7 @@ import {
   matchesMentionPatterns,
   resolveEnvelopeFormatOptions,
 } from "openclaw/plugin-sdk/channel-inbound";
-import { hasControlCommand } from "openclaw/plugin-sdk/command-auth";
+import { hasControlCommand, hasMentionBypassCommand } from "openclaw/plugin-sdk/command-auth";
 import { resolveDualTextControlCommandGate } from "openclaw/plugin-sdk/command-auth";
 import type { OpenClawConfig } from "openclaw/plugin-sdk/config-runtime";
 import {
@@ -312,6 +312,7 @@ export function resolveIMessageInboundDecision(params: {
         })
       : false;
   const hasControlCommandInMessage = hasControlCommand(messageText, params.cfg);
+  const hasMentionBypassCommandInMessage = hasMentionBypassCommand(messageText, params.cfg);
   const { commandAuthorized, shouldBlock } = resolveDualTextControlCommandGate({
     useAccessGroups,
     primaryConfigured: commandDmAllowFrom.length > 0,
@@ -333,7 +334,11 @@ export function resolveIMessageInboundDecision(params: {
   }
 
   const shouldBypassMention =
-    isGroup && requireMention && !mentioned && commandAuthorized && hasControlCommandInMessage;
+    isGroup &&
+    requireMention &&
+    !mentioned &&
+    commandAuthorized &&
+    hasMentionBypassCommandInMessage;
   const effectiveWasMentioned = mentioned || shouldBypassMention;
   if (isGroup && requireMention && canDetectMention && !mentioned && !shouldBypassMention) {
     params.logVerbose?.(`imessage: skipping group message (no mention)`);

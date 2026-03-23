@@ -10,6 +10,7 @@ import {
 } from "../../auto-reply/chunk.js";
 import {
   hasControlCommand,
+  hasMentionBypassCommand,
   isControlCommandMessage,
   shouldComputeCommandAuthorized,
 } from "../../auto-reply/command-detection.js";
@@ -116,6 +117,7 @@ export function createRuntimeChannel(): PluginRuntime["channel"] {
       resolveChunkMode,
       resolveTextChunkLimit,
       hasControlCommand,
+      hasMentionBypassCommand,
       resolveMarkdownTableMode,
       convertMarkdownTables,
     },

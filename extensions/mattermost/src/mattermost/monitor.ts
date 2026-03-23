@@ -1036,6 +1036,7 @@ export async function monitorMattermostProvider(opts: MonitorMattermostOpts = {}
       surface: "mattermost",
     });
     const hasControlCommand = core.channel.text.hasControlCommand(rawText, cfg);
+    const hasMentionBypassCommand = core.channel.text.hasMentionBypassCommand(rawText, cfg);
     const isControlCommand = allowTextCommands && hasControlCommand;
     const useAccessGroups = cfg.commands?.useAccessGroups !== false;
     const commandDmAllowFrom = kind === "direct" ? effectiveAllowFrom : normalizedAllowFrom;
@@ -1202,6 +1203,7 @@ export async function monitorMattermostProvider(opts: MonitorMattermostOpts = {}
       resolveRequireMention: core.channel.groups.resolveRequireMention,
       wasMentioned,
       isControlCommand,
+      hasMentionBypassCommand: allowTextCommands && hasMentionBypassCommand,
       commandAuthorized,
       oncharEnabled,
       oncharTriggered,

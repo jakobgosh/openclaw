@@ -495,6 +495,7 @@ async function processMessage(
       surface: "zalouser",
     }),
     hasControlCommand,
+    hasMentionBypassCommand: core.channel.text.hasMentionBypassCommand(commandBody, config),
     commandAuthorized: commandAuthorized === true,
   });
   if (isGroup && requireMention && !canDetectMention && !mentionGate.effectiveWasMentioned) {

@@ -119,6 +119,7 @@ export function resolveIrcMentionGate(params: {
   requireMention: boolean;
   wasMentioned: boolean;
   hasControlCommand: boolean;
+  hasMentionBypassCommand: boolean;
   allowTextCommands: boolean;
   commandAuthorized: boolean;
 }): { shouldSkip: boolean; reason: string } {
@@ -131,7 +132,7 @@ export function resolveIrcMentionGate(params: {
   if (params.wasMentioned) {
     return { shouldSkip: false, reason: "mentioned" };
   }
-  if (params.hasControlCommand && params.allowTextCommands && params.commandAuthorized) {
+  if (params.hasMentionBypassCommand && params.allowTextCommands && params.commandAuthorized) {
     return { shouldSkip: false, reason: "authorized-command" };
   }
   return { shouldSkip: true, reason: "missing-mention" };

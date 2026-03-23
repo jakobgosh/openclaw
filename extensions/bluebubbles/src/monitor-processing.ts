@@ -729,6 +729,7 @@ export async function processMessage(
   // Command gating (parity with iMessage/WhatsApp)
   const useAccessGroups = config.commands?.useAccessGroups !== false;
   const hasControlCmd = core.channel.text.hasControlCommand(messageText, config);
+  const hasMentionBypassCmd = core.channel.text.hasMentionBypassCommand(messageText, config);
   const commandDmAllowFrom = isGroup ? configuredAllowFrom : effectiveAllowFrom;
   const ownerAllowedForCommands =
     commandDmAllowFrom.length > 0
@@ -774,7 +775,7 @@ export async function processMessage(
 
   // Allow control commands to bypass mention gating when authorized (parity with iMessage)
   const shouldBypassMention =
-    isGroup && requireMention && !wasMentioned && commandAuthorized && hasControlCmd;
+    isGroup && requireMention && !wasMentioned && commandAuthorized && hasMentionBypassCmd;
   const effectiveWasMentioned = wasMentioned || shouldBypassMention;
 
   // Skip group messages that require mention but weren't mentioned

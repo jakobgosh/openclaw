@@ -286,6 +286,7 @@ export async function applyGoogleChatInboundAccessPolicy(params: {
       hasAnyMention: mentionInfo.hasAnyMention,
       allowTextCommands,
       hasControlCommand: core.channel.text.hasControlCommand(rawBody, config),
+      hasMentionBypassCommand: core.channel.text.hasMentionBypassCommand(rawBody, config),
       commandAuthorized: commandAuthorized === true,
     });
     effectiveWasMentioned = mentionGate.effectiveWasMentioned;
