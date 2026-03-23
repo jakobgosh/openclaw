@@ -508,9 +508,77 @@ function validateConfigObjectWithPluginsBase(
     config.agents?.defaults?.heartbeat?.target,
     "agents.defaults.heartbeat.target",
   );
+
+  const knownMemoryProviders = new Set([
+    "openai",
+    "local",
+    "gemini",
+    "voyage",
+    "mistral",
+    "ollama",
+    "auto",
+  ]);
+  const knownMemoryFallbacks = new Set([...knownMemoryProviders].filter((p) => p !== "auto"));
+  knownMemoryFallbacks.add("none");
+
+  const validateMemorySearchProvider = (provider: string | undefined, _path: string) => {
+    if (typeof provider !== "string") {
+      return;
+    }
+    // Validate against known built-in providers
+    if (knownMemoryProviders.has(provider)) {
+      return;
+    }
+    // Warn about unknown providers - capability validation happens at runtime
+    warnings.push({
+      path: _path,
+      message: `memorySearch provider "${provider}" is not a known built-in; plugin capability will be validated at runtime`,
+    });
+  };
+
+  const validateMemorySearchFallback = (fallback: string | undefined, _path: string) => {
+    if (typeof fallback !== "string") {
+      return;
+    }
+    // Validate against known built-in fallbacks
+    if (knownMemoryFallbacks.has(fallback)) {
+      return;
+    }
+    // Warn about unknown fallbacks - capability validation happens at runtime
+    warnings.push({
+      path: _path,
+      message: `memorySearch fallback "${fallback}" is not a known built-in; plugin capability will be validated at runtime`,
+    });
+  };
+
+  const defaultMemorySearch = config.agents?.defaults?.memorySearch;
+  if (defaultMemorySearch) {
+    // Plugin provider validation happens at runtime - skip at config time
+    validateMemorySearchProvider(
+      defaultMemorySearch.provider,
+      "agents.defaults.memorySearch.provider",
+    );
+    validateMemorySearchFallback(
+      defaultMemorySearch.fallback,
+      "agents.defaults.memorySearch.fallback",
+    );
+  }
+
   if (Array.isArray(config.agents?.list)) {
     for (const [index, entry] of config.agents.list.entries()) {
       validateHeartbeatTarget(entry?.heartbeat?.target, `agents.list.${index}.heartbeat.target`);
+      const memorySearch = entry?.memorySearch;
+      if (memorySearch) {
+        // Plugin provider validation happens at runtime - skip at config time
+        validateMemorySearchProvider(
+          memorySearch.provider,
+          `agents.list.${index}.memorySearch.provider`,
+        );
+        validateMemorySearchFallback(
+          memorySearch.fallback,
+          `agents.list.${index}.memorySearch.fallback`,
+        );
+      }
     }
   }
 
