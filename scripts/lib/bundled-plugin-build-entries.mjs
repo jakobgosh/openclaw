@@ -13,7 +13,13 @@ function readBundledPluginPackageJson(packageJsonPath) {
   }
 }
 
-function collectPluginSourceEntries(packageJson) {
+export function listImplicitRuntimeEntries(pluginDir) {
+  return ["./runtime-api.ts", "./light-runtime-api.ts"].filter((entry) =>
+    fs.existsSync(path.join(pluginDir, entry.replace(/^\.\//, ""))),
+  );
+}
+
+function collectPluginSourceEntries(packageJson, pluginDir) {
   let packageEntries = Array.isArray(packageJson?.openclaw?.extensions)
     ? packageJson.openclaw.extensions.filter(
         (entry) => typeof entry === "string" && entry.trim().length > 0,
@@ -27,7 +33,11 @@ function collectPluginSourceEntries(packageJson) {
   if (setupEntry) {
     packageEntries = Array.from(new Set([...packageEntries, setupEntry]));
   }
-  return packageEntries.length > 0 ? packageEntries : ["./index.ts"];
+
+  const defaultEntries = packageEntries.length > 0 ? packageEntries : ["./index.ts"];
+  const runtimeEntries = listImplicitRuntimeEntries(pluginDir);
+
+  return Array.from(new Set([...defaultEntries, ...runtimeEntries]));
 }
 
 export function collectBundledPluginBuildEntries(params = {}) {
@@ -57,7 +67,7 @@ export function collectBundledPluginBuildEntries(params = {}) {
       id: dirent.name,
       hasPackageJson: packageJson !== null,
       packageJson,
-      sourceEntries: collectPluginSourceEntries(packageJson),
+      sourceEntries: collectPluginSourceEntries(packageJson, pluginDir),
     });
   }
 
