@@ -1,7 +1,17 @@
 import fs from "node:fs";
 import path from "node:path";
+import {
+  analyzeBootstrapBudget,
+  buildBootstrapInjectionStats,
+} from "../../agents/bootstrap-budget.js";
+import { resolveBootstrapContextForRun } from "../../agents/bootstrap-files.js";
 import { resolveCronStyleNow } from "../../agents/current-time.js";
 import { resolveUserTimezone } from "../../agents/date-time.js";
+import {
+  resolveBootstrapMaxChars,
+  resolveBootstrapTotalMaxChars,
+} from "../../agents/pi-embedded-helpers.js";
+import { DEFAULT_AGENTS_FILENAME } from "../../agents/workspace.js";
 import type { OpenClawConfig } from "../../config/config.js";
 import { openBoundaryFile } from "../../infra/boundary-file-read.js";
 
@@ -64,6 +74,7 @@ export async function readPostCompactionContext(
   workspaceDir: string,
   cfg?: OpenClawConfig,
   nowMs?: number,
+  opts?: { sessionKey?: string; sessionId?: string; agentId?: string },
 ): Promise<string | null> {
   const agentsPath = path.join(workspaceDir, "AGENTS.md");
 
@@ -123,22 +134,59 @@ export async function readPostCompactionContext(
     // Always append the real runtime timestamp — AGENTS.md content may itself contain
     // "Current time:" as user-authored text, so we must not gate on that substring.
     const { timeLine } = resolveCronStyleNow(cfg ?? {}, resolvedNowMs);
+    const bootstrapAgentsTruncated = await (async () => {
+      try {
+        const { bootstrapFiles, contextFiles } = await resolveBootstrapContextForRun({
+          workspaceDir,
+          config: cfg,
+          sessionKey: opts?.sessionKey,
+          sessionId: opts?.sessionId,
+          agentId: opts?.agentId,
+        });
+        const analysis = analyzeBootstrapBudget({
+          files: buildBootstrapInjectionStats({
+            bootstrapFiles,
+            injectedFiles: contextFiles,
+          }),
+          bootstrapMaxChars: resolveBootstrapMaxChars(cfg),
+          bootstrapTotalMaxChars: resolveBootstrapTotalMaxChars(cfg),
+        });
+        return analysis.files.some(
+          (file) => file.name === DEFAULT_AGENTS_FILENAME && !file.missing && file.truncated,
+        );
+      } catch {
+        return false;
+      }
+    })();
 
     const combined = sections.join("\n\n").replaceAll("YYYY-MM-DD", dateStamp);
-    const safeContent =
-      combined.length > MAX_CONTEXT_CHARS
-        ? combined.slice(0, MAX_CONTEXT_CHARS) + "\n...[truncated]..."
-        : combined;
+    const excerptTruncated = combined.length > MAX_CONTEXT_CHARS;
+    const shouldRereadAgents = excerptTruncated || bootstrapAgentsTruncated;
+    const safeContent = excerptTruncated
+      ? combined.slice(0, MAX_CONTEXT_CHARS) + "\n...[truncated]..."
+      : combined;
 
     // When using the default section set, use precise prose that names the
     // "Session Startup" sequence explicitly. When custom sections are configured,
     // use generic prose — referencing a hardcoded "Session Startup" sequence
     // would be misleading for deployments that use different section names.
     const prose = isDefaultSections
-      ? "Session was just compacted. The conversation summary above is a hint, NOT a substitute for your startup sequence. " +
-        "Run your Session Startup sequence — read the required files before responding to the user."
-      : `Session was just compacted. The conversation summary above is a hint, NOT a substitute for your full startup sequence. ` +
-        `Re-read the sections injected below (${displayNames.join(", ")}) and follow your configured startup procedure before responding to the user.`;
+      ? excerptTruncated
+        ? "Session was just compacted. The conversation summary above is a hint, NOT a substitute for your startup sequence. " +
+          "Run your Session Startup sequence using the injected sections below first. The injected sections below are truncated, so reread AGENTS.md only if you need omitted content before responding to the user."
+        : shouldRereadAgents
+          ? "Session was just compacted. The conversation summary above is a hint, NOT a substitute for your startup sequence. " +
+            "Run your Session Startup sequence using the injected sections below first. Your normal injected AGENTS.md context may be partial, so reread AGENTS.md only if you need omitted content before responding to the user."
+          : "Session was just compacted. The conversation summary above is a hint, NOT a substitute for your startup sequence. " +
+            "Run your Session Startup sequence using the injected sections below instead of rereading AGENTS.md before responding to the user."
+      : excerptTruncated
+        ? `Session was just compacted. The conversation summary above is a hint, NOT a substitute for your full startup sequence. ` +
+          `The configured AGENTS.md sections below (${displayNames.join(", ")}) are truncated. Use them first, then reread AGENTS.md only if you need omitted content before responding to the user.`
+        : shouldRereadAgents
+          ? `Session was just compacted. The conversation summary above is a hint, NOT a substitute for your full startup sequence. ` +
+            `Use the configured AGENTS.md sections below (${displayNames.join(", ")}) first. Your normal injected AGENTS.md context may be partial, so reread AGENTS.md only if you need omitted content before responding to the user.`
+          : `Session was just compacted. The conversation summary above is a hint, NOT a substitute for your full startup sequence. ` +
+            `The configured AGENTS.md sections below (${displayNames.join(", ")}) are injected in full. Use them directly and follow your configured startup procedure before responding to the user.`;
 
     const sectionLabel = isDefaultSections
       ? "Critical rules from AGENTS.md:"

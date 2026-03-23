@@ -118,6 +118,8 @@ Ignore this.
     const result = await readPostCompactionContext(tmpDir);
     expect(result).not.toBeNull();
     expect(result).toContain("[truncated]");
+    expect(result).toContain("The injected sections below are truncated");
+    expect(result).toContain("reread AGENTS.md only if you need omitted content");
   });
 
   it("matches section names case-insensitively", async () => {
@@ -355,6 +357,38 @@ Read WORKFLOW.md on startup.
       const result = await readPostCompactionContext(tmpDir);
       expect(result).not.toBeNull();
       expect(result).toContain("Run your Session Startup sequence");
+      expect(result).toContain("injected sections below instead of rereading AGENTS.md");
+      expect(result).not.toContain("The injected sections below are truncated");
+      expect(result).not.toContain("new-prompt.mjs");
+    });
+
+    it("mentions rereading AGENTS.md only when the injected default sections are truncated", async () => {
+      const content = `## Session Startup\n\n${"A".repeat(4000)}\n`;
+      fs.writeFileSync(path.join(tmpDir, "AGENTS.md"), content);
+      const result = await readPostCompactionContext(tmpDir);
+      expect(result).not.toBeNull();
+      expect(result).toContain("Run your Session Startup sequence");
+      expect(result).toContain("The injected sections below are truncated");
+      expect(result).toContain("reread AGENTS.md only if you need omitted content");
+    });
+
+    it("mentions rereading AGENTS.md when normal bootstrap injection truncates AGENTS.md", async () => {
+      const content =
+        "## Session Startup\n\nDo startup.\n\n## Red Lines\n\nDo not break.\n\n## Other\n\n" +
+        "A".repeat(500);
+      fs.writeFileSync(path.join(tmpDir, "AGENTS.md"), content);
+      const cfg = {
+        agents: {
+          defaults: {
+            bootstrapMaxChars: 120,
+          },
+        },
+      } as OpenClawConfig;
+      const result = await readPostCompactionContext(tmpDir, cfg);
+      expect(result).not.toBeNull();
+      expect(result).toContain("Run your Session Startup sequence");
+      expect(result).toContain("Your normal injected AGENTS.md context may be partial");
+      expect(result).not.toContain("The injected sections below are truncated");
     });
 
     it("falls back to legacy sections when defaults are explicitly configured", async () => {
