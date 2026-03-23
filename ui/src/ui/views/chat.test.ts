@@ -825,6 +825,47 @@ describe("chat view", () => {
     vi.unstubAllGlobals();
   });
 
+  it("normalizes bare picker values to the catalog provider/model key", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: false,
+      } satisfies Partial<Response>),
+    );
+    const { state, request } = createChatHeaderState({
+      models: [
+        { id: "claude-haiku-4-5", name: "Claude Haiku 4.5", provider: "anthropic" },
+        { id: "gpt-5-mini", name: "GPT-5 Mini", provider: "vllm" },
+      ],
+    });
+    state.sessionsResult = {
+      ...state.sessionsResult,
+      defaults: { modelProvider: "anthropic", model: "claude-haiku-4-5", contextTokens: null },
+    };
+    const container = document.createElement("div");
+    render(renderChatSessionSelect(state), container);
+
+    const modelSelect = container.querySelector<HTMLSelectElement>(
+      'select[data-chat-model-select="true"]',
+    );
+    expect(modelSelect).not.toBeNull();
+
+    const bareOption = document.createElement("option");
+    bareOption.value = "gpt-5-mini";
+    bareOption.textContent = "gpt-5-mini";
+    modelSelect!.append(bareOption);
+
+    modelSelect!.value = "gpt-5-mini";
+    modelSelect!.dispatchEvent(new Event("change", { bubbles: true }));
+    await flushTasks();
+
+    expect(request).toHaveBeenCalledWith("sessions.patch", {
+      key: "main",
+      model: "vllm/gpt-5-mini",
+    });
+    vi.unstubAllGlobals();
+  });
+
   it("clears the session model override back to the default model", async () => {
     vi.stubGlobal(
       "fetch",

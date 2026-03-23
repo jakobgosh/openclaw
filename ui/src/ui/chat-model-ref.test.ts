@@ -47,4 +47,10 @@ describe("chat-model-ref helpers", () => {
     expect(resolveServerChatModelValue("gpt-5-mini", "openai")).toBe("openai/gpt-5-mini");
     expect(resolveServerChatModelValue("alias-only", null)).toBe("alias-only");
   });
+
+  it("keeps already-qualified model refs even when provider differs", () => {
+    expect(resolveServerChatModelValue("vllm/gpt-5-mini", "anthropic")).toBe(
+      "vllm/gpt-5-mini",
+    );
+  });
 });
