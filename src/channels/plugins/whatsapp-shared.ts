@@ -7,6 +7,43 @@ import type { ChannelOutboundAdapter } from "./types.js";
 export const WHATSAPP_GROUP_INTRO_HINT =
   "WhatsApp IDs: SenderId is the participant JID (group participant id).";
 
+export type WhatsAppGroupSystemPromptParams = {
+  /** Pre-resolved merged account config (systemPrompt + groups). Mirrors Telegram's groupConfig param style. */
+  accountConfig?: {
+    systemPrompt?: string;
+    groups?: Record<string, { systemPrompt?: string }>;
+  } | null;
+  groupId?: string | null;
+};
+
+/**
+ * Resolves and combines WhatsApp system prompts from a pre-resolved account config slice.
+ * Follows the same pattern as Telegram's resolveTelegramGroupPromptSettings: the caller
+ * resolves the account config first, then passes the relevant slice here.
+ */
+export function resolveWhatsAppGroupSystemPrompt(
+  params: WhatsAppGroupSystemPromptParams,
+): string | undefined {
+  const accountSystemPrompt = params.accountConfig?.systemPrompt?.trim() || undefined;
+
+  // Get group-level systemPrompt if groupId is provided.
+  // Resolve per-field: use the specific group's systemPrompt if set, otherwise
+  // fall back to the wildcard "*" entry so default prompts still apply even when
+  // the specific group entry only defines non-prompt settings (e.g. requireMention).
+  let groupSystemPrompt: string | undefined;
+  if (params.groupId) {
+    const groups = params.accountConfig?.groups;
+    groupSystemPrompt =
+      groups?.[params.groupId]?.systemPrompt?.trim() ||
+      groups?.["*"]?.systemPrompt?.trim() ||
+      undefined;
+  }
+
+  // Combine prompts following Telegram's pattern
+  const systemPrompts = [accountSystemPrompt, groupSystemPrompt].filter(Boolean);
+  return systemPrompts.length > 0 ? systemPrompts.join("\n\n") : undefined;
+}
+
 export function resolveWhatsAppGroupIntroHint(): string {
   return WHATSAPP_GROUP_INTRO_HINT;
 }
