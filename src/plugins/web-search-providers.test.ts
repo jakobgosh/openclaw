@@ -15,6 +15,8 @@ describe("resolveBundledPluginWebSearchProviders", () => {
       "moonshot:kimi",
       "perplexity:perplexity",
       "tavily:tavily",
+      "baidu:baidu",
+      "duckduckgo:duckduckgo",
     ]);
     expect(providers.map((provider) => provider.credentialPath)).toEqual([
       "plugins.entries.brave.config.webSearch.apiKey",
@@ -26,6 +28,7 @@ describe("resolveBundledPluginWebSearchProviders", () => {
       "plugins.entries.moonshot.config.webSearch.apiKey",
       "plugins.entries.perplexity.config.webSearch.apiKey",
       "plugins.entries.tavily.config.webSearch.apiKey",
+      "plugins.entries.baidu.config.webSearch.apiKey",
     ]);
     expect(providers.find((provider) => provider.id === "firecrawl")?.applySelectionConfig).toEqual(
       expect.any(Function),
@@ -55,6 +58,8 @@ describe("resolveBundledPluginWebSearchProviders", () => {
       "moonshot",
       "perplexity",
       "tavily",
+      "baidu",
+      "duckduckgo",
     ]);
   });
 
@@ -111,6 +116,8 @@ describe("resolveBundledPluginWebSearchProviders", () => {
       "moonshot:kimi",
       "perplexity:perplexity",
       "tavily:tavily",
+      "baidu:baidu",
+      "duckduckgo:duckduckgo",
     ]);
   });
 
