@@ -116,6 +116,17 @@ export function createEventHandlers(context: EventHandlerContext) {
     }
   };
 
+  /**
+   * When the gateway finalizes a run whose runId no longer matches activeChatRunId, we normally
+   * avoid touching the status line so a concurrent run can keep showing streaming/running.
+   * If activeChatRunId is already null and no other session runs remain in flight, the UI can be
+   * stuck on "streaming" from deltas that targeted a run whose final arrived "inactive" (e.g.
+   * active pointer cleared or reassigned during failover / multi-stage tool flows). Clear in
+   * that orphaned case only.
+   */
+  const shouldClearOrphanedActivityStatus = (): boolean =>
+    !state.activeChatRunId && sessionRuns.size === 0;
+
   const finalizeRun = (params: {
     runId: string;
     wasActiveRun: boolean;
@@ -125,6 +136,9 @@ export function createEventHandlers(context: EventHandlerContext) {
     clearActiveRunIfMatch(params.runId);
     if (params.wasActiveRun) {
       setActivityStatus(params.status);
+    } else if (shouldClearOrphanedActivityStatus()) {
+      // Orphan path only dismisses stuck busy UI; do not surface error from a non-active run.
+      setActivityStatus("idle");
     }
     void refreshSessionInfo?.();
   };
@@ -139,6 +153,8 @@ export function createEventHandlers(context: EventHandlerContext) {
     clearActiveRunIfMatch(params.runId);
     if (params.wasActiveRun) {
       setActivityStatus(params.status);
+    } else if (shouldClearOrphanedActivityStatus()) {
+      setActivityStatus("idle");
     }
     void refreshSessionInfo?.();
   };
